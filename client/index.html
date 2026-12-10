@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Notes</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Notes</h1>
+        <p id="status">Logging in...</p>
+      </header>
+
+      <form id="new-note" hidden>
+        <input id="title" placeholder="Title" required maxlength="200" />
+        <textarea id="body" placeholder="Write your note" required rows="5"></textarea>
+        <button id="save" type="submit">Save note</button>
+      </form>
+
+      <p id="alert" role="alert" hidden></p>
+
+      <section id="list-section" hidden>
+        <h2>Your notes</h2>
+        <ul id="notes"></ul>
+      </section>
+
+      <article id="viewer" hidden>
+        <h2 id="view-title"></h2>
+        <p id="view-meta"></p>
+        <pre id="view-body"></pre>
+        <button id="delete" type="button" class="danger">Delete note</button>
+      </article>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

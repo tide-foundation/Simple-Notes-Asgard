@@ -1,0 +1,25 @@
+# Dependencies and build output
+node_modules/
+client/node_modules/
+client/dist/
+server/bin/
+server/obj/
+server/wwwroot/
+
+# Secrets and per-deployment state. Never commit these.
+.env
+.env.tmp
+scripts/.state/
+server/appsettings.Tide.json
+client/src/tidecloak.json
+
+# Local data
+server/data/
+
+# Pack templates (fetched by init.sh)
+.tide-pack/
+
+# Asgard mTLS identity written by the backend at runtime. Private keys: never commit.
+server/*.key
+server/*.crt
+server/tide.*

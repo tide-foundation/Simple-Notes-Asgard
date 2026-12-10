@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Asgard: locks (encrypts) and unlocks (decrypts) data on the Tide network; brings Tide.Asgard.Core -->
+    <PackageReference Include="Tide.Asgard.AspNetCore.Authentication" Version="0.1.1" />
+  </ItemGroup>
+
+</Project>

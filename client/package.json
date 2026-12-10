@@ -1,0 +1,17 @@
+{
+  "name": "notes-client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "postinstall": "mkdir -p public && cp node_modules/@tidecloak/js/tide_dpop_auth.html node_modules/@tidecloak/js/silent-check-sso.html public/"
+  },
+  "dependencies": {
+    "@tidecloak/js": "0.14.46"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

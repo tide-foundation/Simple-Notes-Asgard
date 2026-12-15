@@ -186,6 +186,25 @@ approve_all_pending() {
   fi
 }
 
+# A governed write can be refused with 409 PENDING_CHANGE_REQUEST_CONFLICT while another change request
+# on the same entity is still pending (left over from an earlier run that stopped before approving it).
+# gov_write METHOD PATH [curl args]: sends the write. On that conflict it authorizes and commits the
+# blocking change request and sends the write again. One role grant can create one change request per
+# role, so several blockers can come in a row; it gives up after 10 rounds.
+gov_write() {
+  local round cr
+  tc "$@"
+  for round in $(seq 1 10); do
+    [ "$TC_CODE" = 409 ] && [[ "$TC_BODY" == *PENDING_CHANGE_REQUEST_CONFLICT* ]] || return 0
+    cr="$(jq -r '.conflictingChangeRequestId // empty' <<<"$TC_BODY" 2>/dev/null)"
+    [ -n "$cr" ] || return 0
+    warn "Change request $cr blocks this write. Authorizing and committing it first."
+    tc POST "/admin/realms/$REALM/iga/change-requests/$cr/authorize" -H "Content-Type: application/json" -d '{}'
+    tc POST "/admin/realms/$REALM/iga/change-requests/$cr/commit"
+    tc "$@"
+  done
+}
+
 # --- Stage markers and realm resolution -----------------------------------------------------
 # Markers are per realm, so a new realm always starts from its own stages.
 stage_done() { [ -f "$STATE_DIR/$REALM.$1" ]; }

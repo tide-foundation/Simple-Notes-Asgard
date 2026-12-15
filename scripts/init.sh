@@ -229,16 +229,26 @@ fi
 # 9. The admin account. The admin links their Tide account in a browser (invite link).
 # ---------------------------------------------------------------------------------------------
 if ! stage_done user; then
-  say "Creating the admin user"
-  tc POST "/admin/realms/$REALM/users" -H "Content-Type: application/json" -d "$(jq -nc --arg e "$TIDE_LICENSE_EMAIL" '{
-    username:"admin", email:$e, firstName:"Admin", lastName:"User", enabled:true, emailVerified:false,
-    attributes:{tideInvitable:["true"]}}')"
-  gov_ok "$TC_CODE" || die "Creating the admin user failed (HTTP $TC_CODE): $TC_BODY"
-  approve_all_pending
+  # Idempotent: an earlier run may have created the user and then stopped before this stage finished.
   tc GET "/admin/realms/$REALM/users?username=admin"
   USER_ID="$(jq -r '.[0].id // empty' <<<"$TC_BODY")"
-  [ -n "$USER_ID" ] || die "Admin user not found after creation."
+  if [ -n "$USER_ID" ]; then
+    echo "  admin user already exists; reusing it"
+  else
+    say "Creating the admin user"
+    gov_write POST "/admin/realms/$REALM/users" -H "Content-Type: application/json" -d "$(jq -nc --arg e "$TIDE_LICENSE_EMAIL" '{
+      username:"admin", email:$e, firstName:"Admin", lastName:"User", enabled:true, emailVerified:false,
+      attributes:{tideInvitable:["true"]}}')"
+    gov_ok "$TC_CODE" || die "Creating the admin user failed (HTTP $TC_CODE): $TC_BODY"
+    approve_all_pending
+    tc GET "/admin/realms/$REALM/users?username=admin"
+    USER_ID="$(jq -r '.[0].id // empty' <<<"$TC_BODY")"
+    [ -n "$USER_ID" ] || die "Admin user not found after creation."
+  fi
   echo "$USER_ID" > "$STATE_DIR/$REALM.admin-user-id"
+
+  # Commit any role grant an earlier run left pending, so it does not block this one.
+  approve_all_pending
 
   # The app's roles, and the Tide roles that let this user lock and unlock. Assigned while still
   # first-admin mode, because later governed writes need an enclave approval.
@@ -248,9 +258,20 @@ if ! stage_done user; then
     [ "$TC_CODE" = 200 ] || die "Role $role is missing (HTTP $TC_CODE)."
     ROLE_REPS="$(jq -c --argjson r "$TC_BODY" '. + [$r]' <<<"$ROLE_REPS")"
   done
-  tc POST "/admin/realms/$REALM/users/$USER_ID/role-mappings/realm" -H "Content-Type: application/json" -d "$ROLE_REPS"
-  gov_ok "$TC_CODE" || die "Assigning roles to the admin failed (HTTP $TC_CODE): $TC_BODY"
-  approve_all_pending
+
+  # One role at a time: each grant can become its own change request. Roles the admin already holds
+  # (from an earlier run) are skipped, so a re-run does not request the same grant twice.
+  while read -r role_rep; do
+    role_name="$(jq -r '.name' <<<"$role_rep")"
+    tc GET "/admin/realms/$REALM/users/$USER_ID/role-mappings/realm"
+    if jq -e --arg n "$role_name" 'any(.[]; .name==$n)' <<<"$TC_BODY" >/dev/null; then
+      echo "  $role_name already granted"
+      continue
+    fi
+    gov_write POST "/admin/realms/$REALM/users/$USER_ID/role-mappings/realm" -H "Content-Type: application/json" -d "[$role_rep]"
+    gov_ok "$TC_CODE" || die "Granting $role_name to the admin failed (HTTP $TC_CODE): $TC_BODY"
+    approve_all_pending
+  done < <(jq -c '.[]' <<<"$ROLE_REPS")
   stage_mark user
 fi
 USER_ID="$(cat "$STATE_DIR/$REALM.admin-user-id")"
